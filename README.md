@@ -1,63 +1,65 @@
 # pi-bash-stuck-guard
 
-Pi 扩展：监视**没有设置 `timeout`** 的 `bash` 命令。命令运行超过 90 秒还没结束时，交给分类器模型（默认 Jev）判断它是不是卡死了，并决定立刻打断、再等一会儿、还是放行。避免 `find /`、死循环、等待不存在的服务这类命令把对话无限期挂住。
+English | [简体中文](README.zh-CN.md)
 
-传了 `timeout` 的命令完全不受影响；`bg_run` 等其他工具不在管辖内。
+A Pi extension that watches `bash` commands **without an explicit `timeout`**. When a command has been running for over 90 seconds, a classifier model (Jev by default) judges whether it is stuck and decides whether to interrupt it now, wait a bit longer, or let it run. This prevents commands like `find /`, infinite loops, or waiting on a service that will never respond from blocking the conversation forever.
 
-## 安装
+Commands that pass an explicit `timeout` are completely unaffected; other tools such as `bg_run` are out of scope.
+
+## Install
 
 ```bash
-# 方式一：npm
+# Option 1: npm
 pi install npm:pi-bash-stuck-guard
 
-# 方式二：GitHub
+# Option 2: GitHub repository
 pi install git:github.com/tututuhehehe/pi-bash-stuck-guard
 ```
 
-安装后重启 Pi（或 `/reload`）。不要与同样接管 `bash` 的插件（如 `pi-bg-bash`）同时装。
+Restart Pi (or run `/reload`) after installing. Do not install this together with other extensions that also take over the `bash` tool (e.g. `pi-bg-bash`).
 
-前置条件：你的供应商里要能调用分类模型，默认用 `opencode-go/jev-1.14`，备用 `opencode-go/gemini-decision-1`（在配置文件里改）。
+Prerequisite: your provider must be able to call a classifier model. Defaults are `opencode-go/jev-1.14` (primary) and `opencode-go/gemini-decision-1` (backup); change them in the config file below.
 
-## 配置
+## Configuration
 
-配置文件在 `~/.pi/agent/bash-stuck-guard.json`，**首次启动时自动生成默认配置**（不用手动创建），改完保存即对下一次命令生效。
+The config file lives at `~/.pi/agent/bash-stuck-guard.json` and is **auto-created with defaults on first startup** — no manual setup needed. Edits take effect on the next command; no restart required.
 
-| 字段 | 默认值 | 说明 |
+| Field | Default | Description |
 |---|---|---|
-| `enabled` | `true` | 是否启用 |
-| `triggerMs` | `90000` | 运行满多久开始判断（毫秒） |
-| `classifyTimeoutMs` | `5000` | 单次调用分类模型的限时（毫秒） |
-| `retryDelayMs` | `30000` | 主备都失败后，等多久重试下一轮 |
-| `maxRounds` | `2` | 最多几轮（每轮 = 主模型 + 备用模型各一次） |
-| `confidenceMin` | `0.5` | 置信度低于此值视为失败，切备用 |
-| `defaultWaitMs` | `300000` | 所有分类都失败时，触发点后再等多久强制打断 |
-| `waitsMs.wait_120` | `120000` | 「再等一阵」第一档的等待时长 |
-| `waitsMs.wait_210` | `210000` | 第二档 |
-| `waitsMs.wait_510` | `510000` | 第三档 |
-| `classifier.provider/model` | `opencode-go` / `jev-1.14` | 主分类器（想换模型改这里） |
-| `backupClassifier.provider/model` | `opencode-go` / `gemini-decision-1` | 备用分类器；设为 `null` 表示不启用备用 |
+| `enabled` | `true` | Enable/disable monitoring |
+| `triggerMs` | `90000` | Runtime after which the classifier is consulted (ms) |
+| `classifyTimeoutMs` | `5000` | Timeout for a single classifier call (ms) |
+| `retryDelayMs` | `30000` | Wait between rounds after primary and backup both fail |
+| `maxRounds` | `2` | Max rounds (each round = primary + backup, one call each) |
+| `confidenceMin` | `0.5` | Verdicts below this confidence count as failures and fall through to the backup |
+| `defaultWaitMs` | `300000` | If every classifier attempt fails, kill this long after the trigger point |
+| `waitsMs.wait_120` | `120000` | Wait duration of the first "wait longer" option |
+| `waitsMs.wait_210` | `210000` | Second option |
+| `waitsMs.wait_510` | `510000` | Third option |
+| `classifier.provider/model` | `opencode-go` / `jev-1.14` | Primary classifier (change the model here) |
+| `backupClassifier.provider/model` | `opencode-go` / `gemini-decision-1` | Backup classifier; set to `null` to disable |
 
-优先级：环境变量 > 配置文件 > 内置默认值。常用环境变量：`PI_BASH_GUARD=0`（关）、`PI_BASH_GUARD_TRIGGER_MS`、`PI_BASH_GUARD_CLASSIFY_TIMEOUT_MS`、`PI_BASH_GUARD_RETRY_DELAY_MS`、`PI_BASH_GUARD_MAX_ROUNDS`、`PI_BASH_GUARD_DEFAULT_WAIT_MS`、`PI_BASH_GUARD_CLASSIFIER_PROVIDER/MODEL`、`PI_BASH_GUARD_BACKUP_CLASSIFIER_PROVIDER/MODEL`。调试日志：`PI_BASH_GUARD_DEBUG=1`。
+Precedence: environment variables > config file > built-in defaults. Common env overrides: `PI_BASH_GUARD=0` (disable), `PI_BASH_GUARD_TRIGGER_MS`, `PI_BASH_GUARD_CLASSIFY_TIMEOUT_MS`, `PI_BASH_GUARD_RETRY_DELAY_MS`, `PI_BASH_GUARD_MAX_ROUNDS`, `PI_BASH_GUARD_DEFAULT_WAIT_MS`, `PI_BASH_GUARD_CLASSIFIER_PROVIDER/MODEL`, `PI_BASH_GUARD_BACKUP_CLASSIFIER_PROVIDER/MODEL`. Debug logging: `PI_BASH_GUARD_DEBUG=1`.
 
-判断用的完整 prompt 在扩展文件夹的 `prompt.json` 里（唯一来源，直接改文本即可，下次触发分类就生效；文件写错时分类会失效并走默认时限兜底，不会崩）。
+The full classifier prompt lives in `prompt.json` inside the extension folder (single source of truth — just edit the text and the next classification uses it; if the file is broken, classification fails safe to the default deadline instead of crashing).
 
-## 行为
+## Behavior
 
-- 命令满 90 秒触发一次判断，分类器选一档：
-  - **立刻打断**；
-  - 再等 120 / 210 / 510 秒，到期还没结束才打断（等待期内自己跑完就算成功，不处理）；
-  - 不打断，放行到自然结束（只应发生在有明确证据表明命令是正在正常服务的长驻进程时）。
-- 主分类器超时/报错/低置信 → 立刻切备用模型；两轮都失败 → 触发点 +300 秒强制打断。
-- 被打断后工具结果会告诉 Agent：命令跑太久了、可能有问题，请反思范围；如果命令本身没问题，就重新执行并加上 `timeout` 参数（加了时限就不再触发本扩展）。
+- Once a command passes the trigger point, the classifier picks one option:
+  - **Kill now**;
+  - wait 120 / 210 / 510 seconds, then kill only if it still hasn't finished (finishing on its own in the meantime counts as success — nothing happens);
+  - never interrupt, let it run to completion (only appropriate with clear evidence that it is a healthy long-running service).
+- If the primary classifier times out, errors, or is under-confident, it immediately falls through to the backup. After all rounds fail, the command is killed at trigger + `defaultWaitMs`.
+- When a command is killed, the tool result tells the agent it ran too long and may be stuck, to reflect on its scope — and to simply re-run it with an explicit `timeout` if the runtime was legitimate (a timeout opts out of this guard).
 
-## 卸载
+## Uninstall
 
 ```bash
-pi remove npm:pi-bash-stuck-guard   # npm 安装的
-# 或删除 ~/.pi/agent/extensions/bash-stuck-guard/（手动安装的）
+pi remove npm:pi-bash-stuck-guard   # npm install
+# or delete ~/.pi/agent/extensions/bash-stuck-guard/ (manual install)
 ```
 
-也可以把配置里 `enabled` 改为 `false` 临时停用。
+Setting `enabled: false` in the config also disables it temporarily.
 
 ## License
 

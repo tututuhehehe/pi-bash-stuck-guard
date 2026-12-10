@@ -20,7 +20,8 @@
     "index.ts",
     "prompt.json",
     "README.md",
-    "CHANGELOG.md"
+    "CHANGELOG.md",
+    "README.zh-CN.md"
   ],
   "pi": {
     "extensions": [
