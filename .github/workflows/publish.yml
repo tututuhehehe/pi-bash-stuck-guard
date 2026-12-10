@@ -2,8 +2,14 @@ name: Publish to npm
 
 # Publishes to npm whenever the version in package.json is not yet on the
 # registry. To release: bump `version` in package.json, commit, push to
-# main (or push a v* tag). Requires the NPM_TOKEN repository secret
-# (an npm automation / granular publish token for this package).
+# main (or push a v* tag).
+#
+# Publishing uses npm Trusted Publishing (OIDC): no NPM_TOKEN secret is
+# involved. One-time setup on npmjs.com: package pi-bash-stuck-guard ->
+# Settings -> Trusted Publisher -> GitHub Actions, with organization/user
+# `tututuhehehe`, repository `pi-bash-stuck-guard`, workflow filename
+# `publish.yml`, environment blank. (Staged-publishing tokens cannot
+# publish directly — they stop at E_STAGE_REQUIRED/E403.)
 on:
   push:
     branches: [main]
@@ -11,6 +17,7 @@ on:
 
 permissions:
   contents: read
+  id-token: write
 
 jobs:
   publish:
@@ -44,6 +51,6 @@ jobs:
 
       - name: Publish
         if: steps.check.outputs.already == 'false'
-        run: npm publish --access public
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          npm install -g npm@latest
+          npm publish --access public
