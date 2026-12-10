@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.1.1] - 2026-12-10
+
+- English README is now the default; the Chinese version lives in `README.zh-CN.md`.
+
 ## [0.1.0] - 2026-12-10
 
 Initial release.
