@@ -51,6 +51,7 @@ The full classifier prompt lives in `prompt.json` inside the extension folder (s
   - never interrupt, let it run to completion (only appropriate with clear evidence that it is a healthy long-running service).
 - If the primary classifier times out, errors, or is under-confident, it immediately falls through to the backup. After all rounds fail, the command is killed at trigger + `defaultWaitMs`.
 - When a command is killed, the tool result tells the agent it ran too long and may be stuck, to reflect on its scope — and to simply re-run it with an explicit `timeout` if the runtime was legitimate (a timeout opts out of this guard).
+- Special cases: a leading `sleep` (e.g. `sleep 600`, `sleep 10 && make`) shifts the trigger later by the slept amount, so intentional waiting is not judged mid-sleep — but a `while` loop containing `sleep` is judged on the normal schedule. Commands that never finish by design (`tail -f`, `watch`, `sleep infinity`) are exempt from monitoring entirely. Server/build/test/polling-style commands are labeled with hints in the classifier state so the verdict accounts for their normal runtime and output patterns.
 
 ## Uninstall
 

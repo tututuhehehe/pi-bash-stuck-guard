@@ -18,6 +18,7 @@
   },
   "files": [
     "index.ts",
+    "src/**/*.ts",
     "prompt.json",
     "README.md",
     "CHANGELOG.md",
