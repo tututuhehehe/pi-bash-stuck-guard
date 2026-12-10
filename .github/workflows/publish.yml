@@ -1,0 +1,49 @@
+name: Publish to npm
+
+# Publishes to npm whenever the version in package.json is not yet on the
+# registry. To release: bump `version` in package.json, commit, push to
+# main (or push a v* tag). Requires the NPM_TOKEN repository secret
+# (an npm automation / granular publish token for this package).
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+
+      - name: Resolve package name and version
+        id: meta
+        run: |
+          NAME=$(node -p "require('./package.json').name")
+          VERSION=$(node -p "require('./package.json').version")
+          echo "name=$NAME" >> "$GITHUB_OUTPUT"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Check whether this version is already published
+        id: check
+        run: |
+          if npm view "${{ steps.meta.outputs.name }}@${{ steps.meta.outputs.version }}" version >/dev/null 2>&1; then
+            echo "already=true" >> "$GITHUB_OUTPUT"
+            echo "${{ steps.meta.outputs.name }}@${{ steps.meta.outputs.version }} already on npm — skipping publish."
+          else
+            echo "already=false" >> "$GITHUB_OUTPUT"
+            echo "${{ steps.meta.outputs.name }}@${{ steps.meta.outputs.version }} not on npm yet — will publish."
+          fi
+
+      - name: Publish
+        if: steps.check.outputs.already == 'false'
+        run: npm publish --access public
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

@@ -1,0 +1,36 @@
+{
+  "name": "pi-bash-stuck-guard",
+  "version": "0.1.0",
+  "description": "Pi extension that interrupts likely-stuck bash commands: after 90s without an explicit timeout, a classifier model (Jev) judges whether the command is hung and decides whether to kill it now, wait, or let it run.",
+  "license": "MIT",
+  "keywords": [
+    "pi-package",
+    "pi-extension",
+    "pi",
+    "bash",
+    "timeout",
+    "classifier",
+    "jev"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/tututuhehehe/pi-bash-stuck-guard.git"
+  },
+  "files": [
+    "index.ts",
+    "prompt.json",
+    "README.md",
+    "CHANGELOG.md"
+  ],
+  "pi": {
+    "extensions": [
+      "./index.ts"
+    ]
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-coding-agent": "*"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}
