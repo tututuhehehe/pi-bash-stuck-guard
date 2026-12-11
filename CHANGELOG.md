@@ -1,5 +1,24 @@
 # Changelog
 
+## [Unreleased]
+
+- Leading-sleep offset now skips simple literal `cd` steps in the leading
+  chain (`cd repo && cd sub && sleep 600`); dynamic `cd` forms and sleeps
+  after other commands (`A && sleep 120 && B`) earn no offset.
+- The leading chain also skips exact whole-segment `:`/`true`, six exact
+  `set` forms (incl. `-o pipefail` / `-euo pipefail`), and `umask` with a
+  bare octal mask — timing only; the never-finish gate is unchanged
+  (`set -eu; tail -f log` stays monitored).
+- A later follow-mode `tail` no longer exempts earlier steps:
+  `A && tail -f log` stays monitored, while a follow-mode `tail` that
+  runs from the start (standalone, initial pipeline, or after only
+  trivial `cd`/finite-`sleep` steps) — and standalone `watch` /
+  `sleep infinity` — remains exempt.
+- The `bash` tool description now advises splitting slow steps that need
+  separate limits/retries, timing the whole command when they must run
+  together, and using an available background tool for known long-running
+  work. Regression tests added under `tests/`.
+
 ## [0.1.1] - 2026-12-10
 
 - English README is now the default; the Chinese version lives in `README.zh-CN.md`.

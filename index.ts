@@ -47,7 +47,8 @@ export default function (pi: ExtensionAPI) {
 		description:
 			`${template.description} Commands without an explicit timeout are monitored by the bash` +
 			` stuck-guard: after ${Math.round(initialCfg.triggerMs / 1000)}s a classifier model judges whether the command` +
-			` appears stuck and may interrupt it. Pass timeout to opt out of the check.`,
+			` appears stuck and may interrupt it. Pass timeout to opt out of the check.` +
+			` Run slow steps that need separate limits or retries as separate calls; if they must run together, pass a timeout for the whole command; use an available background tool for known long-running work.`,
 		parameters: template.parameters,
 		execute: async (toolCallId: string, params: { command: string; timeout?: number }, signal: AbortSignal | undefined, onUpdate: any, ctx: ExtensionContext) => {
 			const builtin = createBashToolDefinition(ctx.cwd);
@@ -68,6 +69,11 @@ export default function (pi: ExtensionAPI) {
 
 			// Leading sleeps shift the trigger: an intentional `sleep 600`
 			// is judged at 600s + triggerMs, not mid-sleep at triggerMs.
+			// Simple literal `cd` steps and exact trivial segments
+			// (`:`, `true`, six `set` forms, octal `umask`) before/
+			// between those sleeps are skipped for this computation
+			// only (see src/commands.ts); a sleep after any other
+			// step earns no offset.
 			const effectiveTriggerMs = Math.min(MAX_TIMEOUT_MS, cfg.triggerMs + special.initialSleepMs);
 			if (special.initialSleepMs > 0) {
 				debug(`run ${toolCallId}: leading sleep ${Math.round(special.initialSleepMs / 1000)}s offsets trigger to ${Math.round(effectiveTriggerMs / 1000)}s`);

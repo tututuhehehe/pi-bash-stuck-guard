@@ -3,6 +3,9 @@
   "version": "0.1.1",
   "description": "Pi extension that interrupts likely-stuck bash commands: after 90s without an explicit timeout, a classifier model (Jev) judges whether the command is hung and decides whether to kill it now, wait, or let it run.",
   "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/commands.test.ts"
+  },
   "keywords": [
     "pi-package",
     "pi-extension",
